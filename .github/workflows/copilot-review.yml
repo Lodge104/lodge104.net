@@ -1,8 +1,13 @@
 name: Copilot PR review
 
+# Reusable workflow. Callers trigger it from `pull_request` and grant the
+# permissions below; see README.md.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_call:
+    secrets:
+      mcp_env:
+        description: COPILOT_MCP_NAME=value lines referenced by the repository's MCP servers
+        required: false
 
 permissions:
   contents: read
@@ -38,10 +43,19 @@ jobs:
       # repository instructions or GitHub token. MCP servers come from the
       # runner (web search) and from the repository's Copilot settings, which
       # only admins can edit; .mcp.json in the PR is never loaded.
-      # If a server refers to a $COPILOT_MCP_* secret, add it to this step's env.
       - name: Load repository MCP servers
         id: mcp
+        env:
+          MCP_ENV: ${{ secrets.mcp_env }}
         run: |
+          while IFS= read -r line; do
+            name=${line%%=*}
+            [[ $line == *=* && $name =~ ^COPILOT_MCP_[A-Za-z0-9_]+$ ]] || continue
+            value=${line#*=}
+            if [[ -n $value ]]; then echo "::add-mask::$value"; fi
+            export "$name=$value"
+          done <<<"$MCP_ENV"
+
           if servers=$(repo-mcp-config "$RUNNER_TEMP/mcp.json"); then
             echo "servers=$servers" >> "$GITHUB_OUTPUT"
           else

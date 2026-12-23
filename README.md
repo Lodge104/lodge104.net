@@ -104,7 +104,7 @@ token limits in `files/user-data.sh.tftpl`.
 
 ### Copilot pull request review
 
-[`.github/workflows/copilot-review.yml`](.github/workflows/copilot-review.yml) reviews non-draft
+[`.github/workflows/copilot-review.yml`](.github/workflows/copilot-review.yml) is a reusable workflow that reviews non-draft
 pull requests into the default branch on the runner and posts the result as a comment review. It
 never approves or blocks a merge. Fork pull requests are skipped. The agent's messages and tool calls stream into the job log, which
 is public for public repositories.
@@ -126,12 +126,38 @@ Differences from Copilot on GitHub:
   servers are skipped. `npx`, `uvx` and remote HTTP/SSE servers are passed through.
 - `"tools": ["*"]` is accepted only for the preinstalled server. Other servers must name their
   tools; list read-only ones, because the `readOnlyHint` annotation is not checked.
-- Agents secrets are not readable from Actions. For a `$COPILOT_MCP_*` reference, create an Actions
-  secret and add it to the `env` of the "Load repository MCP servers" step.
+- Agents secrets are not readable from Actions. For `$COPILOT_MCP_*` references, create an Actions
+  secret holding `COPILOT_MCP_NAME=value` lines and pass it as `mcp_env` (see below).
 
 To check findings against current documentation it can fetch any public URL (`web_fetch`) and search
 with Bedrock web search, through an MCP server installed on the runner
 (`files/web-search-mcp.py`). Because URLs are unrestricted, a prompt injection from a PR or a web
 page could send checkout contents to an outside server. Keep that in mind before enabling it on a
-private repository. To use it in another repository, copy the workflow there and add the
-repository to the `aws-bedrock` runner group.
+private repository.
+
+**Use it in another repository** by adding `.github/workflows/pr-review.yml`:
+
+```yaml
+name: PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+jobs:
+  copilot:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: Lodge104/lodge104.net/.github/workflows/copilot-review.yml@v1
+    # Only if an MCP server needs secrets:
+    # secrets:
+    #   mcp_env: ${{ secrets.COPILOT_MCP_ENV }}
+```
+
+The repository must also be allowed to use the `aws-bedrock` runner group. There is one runner, so
+reviews across repositories queue.
+
+**Releasing changes:** callers follow the `v1` tag. After merging a change to `main`, move it with
+`git tag -f v1 origin/main && git push -f origin v1`. Make breaking changes under a new `v2` tag.
