@@ -98,7 +98,7 @@ jobs:
             "<!-- copilot-description:start -->" as $start |
             "<!-- copilot-description:end -->" as $end |
             (.body // "") as $old |
-            ($new[0].body | split($start) | join("") | split($end) | join("")) as $text |
+            ($new[0].body | gsub("<!-- (?<name>copilot-description:(start|end)) -->"; .name)) as $text |
             "\($start)\n\($text)\n\($end)" as $block |
             ($old | split($start)) as $parts |
             ($parts[1:] | join($start) | split($end)) as $rest |
