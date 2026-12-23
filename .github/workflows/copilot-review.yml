@@ -52,7 +52,9 @@ jobs:
             name=${line%%=*}
             [[ $line == *=* && $name =~ ^COPILOT_MCP_[A-Za-z0-9_]+$ ]] || continue
             value=${line#*=}
-            if [[ -n $value ]]; then echo "::add-mask::$value"; fi
+            # Workflow commands decode %25 and %0D, so encode them.
+            masked=${value//\%/%25}
+            if [[ -n $value ]]; then echo "::add-mask::${masked//$'\r'/%0D}"; fi
             export "$name=$value"
           done <<<"$MCP_ENV"
 
