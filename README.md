@@ -106,7 +106,8 @@ token limits in `files/user-data.sh.tftpl`.
 
 [`.github/workflows/copilot-review.yml`](.github/workflows/copilot-review.yml) reviews non-draft
 pull requests into the default branch on the runner and posts the result as a comment review. It
-never approves or blocks a merge. Fork pull requests are skipped.
+never approves or blocks a merge. Fork pull requests are skipped. The agent's messages and tool calls stream into the job log, which
+is public for public repositories.
 
 Copilot gets read-only file tools limited to the checkout, with no shell, GitHub token or
 repository custom instructions.
