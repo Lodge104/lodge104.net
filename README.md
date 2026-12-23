@@ -25,6 +25,8 @@ Requirements: Terraform >= 1.10 and AWS credentials for account `423971488961` (
 | `terraform/main.tf` | Provider and default tags |
 | `terraform/amplify.tf` | Amplify Hosting service roles (one per app) |
 | `terraform/modules/amplify-service-role/` | IAM role assumable by Amplify, scoped to one app, with `AmplifyBackendDeployFullAccess` |
+| `terraform/runner.tf` | Self-hosted GitHub Actions runner |
+| `terraform/modules/github-runner/` | EC2 runner with Copilot CLI backed by Amazon Bedrock |
 
 ### Amplify service roles
 
@@ -45,3 +47,57 @@ app (`aws:SourceArn` / `aws:SourceAccount` conditions).
    aws amplify update-app --app-id <APP_ID> \
      --iam-service-role-arn "$(terraform output -json amplify_service_roles | jq -r '.["<key>"].role_arn')"
    ```
+
+### GitHub Actions runner
+
+A single EC2 instance (its own VPC, no inbound access) that serves the `Lodge104` organization.
+Copilot CLI is preconfigured to use Amazon Ergo (`us.amazon.ergo-1.0`) on Bedrock, using short-term
+API keys minted from the instance profile. No Copilot token or long-lived Bedrock key is needed.
+Model usage is billed to this AWS account.
+
+**Setup, before `terraform apply`:**
+
+1. In the organization settings, create a GitHub App with the single organization permission
+   **Self-hosted runners: Read and write** (no webhook). Generate a private key and install the app
+   on `Lodge104`.
+2. Store its credentials (kept out of Terraform state), then delete the downloaded key:
+
+   ```bash
+   aws ssm put-parameter --region us-east-1 --type SecureString \
+     --name /lodge104/github-runner/app-id --value <APP_ID>
+   aws ssm put-parameter --region us-east-1 --type SecureString \
+     --name /lodge104/github-runner/app-private-key --value file://<KEY>.pem
+   ```
+
+3. Under **Organization settings > Actions > Runner groups**, create `aws-bedrock`. Limit it to the
+   repositories that need it and enable **Allow public repositories**.
+4. Under **Organization settings > Actions > General**:
+   - Set fork pull request approval to **Require approval for all external contributors**.
+   - For private repositories, leave **Run workflows from fork pull requests** off.
+
+**Use it in a workflow:**
+
+```yaml
+jobs:
+  copilot:
+    runs-on: [self-hosted, bedrock]
+    steps:
+      - uses: actions/checkout@v4
+      - run: copilot -p "Summarize this repository" --allow-all-tools --no-ask-user
+```
+
+**Security notes:**
+
+- A job-start hook kills jobs from fork pull requests (`pull_request*` and `workflow_run` events).
+  Such a job shows as failed after losing contact with the runner. Workflows that check out fork
+  code on other events, such as `issue_comment`, are not covered.
+- Each runner takes one job and its home directory is wiped afterwards. The VM is reused.
+- Jobs run without root and cannot reach instance metadata. Their only AWS credential is a
+  Bedrock API key, so the AWS CLI and SDKs have no instance profile access.
+- Docker is not installed.
+
+**Operations:** connect with `aws ssm start-session --target <instance_id>`; see
+`journalctl -u github-runner` and `/var/log/cloud-init-output.log`. Changing the bootstrap scripts
+or the model replaces the instance. To change the model, set `bedrock_model_id` in
+`terraform/runner.tf` to another inference profile that supports Chat Completions, and adjust the
+token limits in `files/user-data.sh.tftpl`.

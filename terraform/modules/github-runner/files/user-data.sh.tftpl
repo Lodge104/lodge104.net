@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euxo pipefail
+
+dnf install -y git jq tar gzip unzip openssl nftables python3 python3-pip \
+  libicu krb5-libs zlib lttng-ust
+
+# Jobs run as this user: no password, no sudo beyond the Bedrock token helper.
+useradd --create-home --shell /bin/bash runner
+
+# Copilot CLI
+curl -fsSLo /tmp/copilot.tar.gz "https://github.com/github/copilot-cli/releases/download/v${copilot_version}/copilot-linux-x64.tar.gz"
+echo "${copilot_sha256}  /tmp/copilot.tar.gz" | sha256sum -c -
+tar -xzf /tmp/copilot.tar.gz -C /usr/local/bin copilot
+rm /tmp/copilot.tar.gz
+
+# Bedrock short-term API key, minted by root from the instance profile
+python3 -m venv /opt/bedrock-token
+/opt/bedrock-token/bin/pip install aws-bedrock-token-generator==1.1.0
+
+cat > /usr/local/bin/bedrock-token <<'SCRIPT'
+#!/opt/bedrock-token/bin/python -I
+from aws_bedrock_token_generator import provide_token
+
+print(provide_token(region="${region}"))
+SCRIPT
+chmod 0755 /usr/local/bin/bedrock-token
+
+echo 'runner ALL=(root) NOPASSWD: /usr/local/bin/bedrock-token ""' > /etc/sudoers.d/runner
+chmod 0440 /etc/sudoers.d/runner
+
+# Environment inherited by every job step
+cat > /etc/github-runner.env <<'ENV'
+COPILOT_PROVIDER_TYPE=openai
+COPILOT_PROVIDER_BASE_URL=https://bedrock-runtime.${region}.amazonaws.com/openai/v1
+COPILOT_PROVIDER_API_KEY_COMMAND="sudo -n /usr/local/bin/bedrock-token"
+COPILOT_PROVIDER_WIRE_API=completions
+COPILOT_PROVIDER_MAX_PROMPT_TOKENS=900000
+COPILOT_PROVIDER_MAX_OUTPUT_TOKENS=32000
+COPILOT_MODEL=${model_id}
+COPILOT_AUTO_UPDATE=false
+AWS_REGION=${region}
+ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/lib/github-runner/job-started.sh
+ENV
+
+cat > /etc/github-runner.conf <<'CONF'
+REGION='${region}'
+GITHUB_ORG='${github_org}'
+RUNNER_GROUP='${runner_group}'
+RUNNER_LABELS='${runner_labels}'
+SSM_PREFIX='${ssm_prefix}'
+CONF
+
+install -d /usr/local/lib/github-runner
+cat > /usr/local/lib/github-runner/job-started.sh <<'SCRIPT'
+${job_started}
+SCRIPT
+chmod 0755 /usr/local/lib/github-runner/job-started.sh
+
+cat > /usr/local/sbin/github-runner-loop <<'SCRIPT'
+${runner_loop}
+SCRIPT
+chmod 0700 /usr/local/sbin/github-runner-loop
+
+# Only root may reach instance metadata, so jobs cannot use the instance
+# profile to read the GitHub App private key.
+cat > /etc/github-runner.nft <<'NFT'
+table inet runner_imds
+delete table inet runner_imds
+table inet runner_imds {
+  chain output {
+    type filter hook output priority 0;
+    meta skuid != 0 ip daddr 169.254.169.254 reject
+    meta skuid != 0 ip6 daddr fd00:ec2::254 reject
+  }
+}
+NFT
+
+cat > /etc/systemd/system/github-runner.service <<'UNIT'
+[Unit]
+Description=Ephemeral GitHub Actions runner
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStartPre=/usr/sbin/nft -f /etc/github-runner.nft
+ExecStart=/usr/local/sbin/github-runner-loop
+Restart=always
+RestartSec=30
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now github-runner.service

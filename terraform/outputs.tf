@@ -7,3 +7,11 @@ output "amplify_service_roles" {
     }
   }
 }
+
+output "github_runner" {
+  description = "GitHub Actions runner instance and IAM role."
+  value = {
+    instance_id = module.github_runner.instance_id
+    role_arn    = module.github_runner.role_arn
+  }
+}
