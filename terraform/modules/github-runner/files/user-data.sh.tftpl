@@ -2,9 +2,9 @@
 set -euxo pipefail
 
 dnf install -y git jq tar gzip unzip openssl nftables python3 python3-pip \
-  libicu krb5-libs zlib lttng-ust
+  libicu krb5-libs zlib lttng-ust python3.11 python3.11-pip nodejs npm
 
-# Jobs run as this user: no password, no sudo beyond the Bedrock token helper.
+# Jobs run as this user: no password, no sudo beyond the two helpers below.
 useradd --create-home --shell /bin/bash runner
 
 # Copilot CLI
@@ -12,6 +12,14 @@ curl -fsSLo /tmp/copilot.tar.gz "https://github.com/github/copilot-cli/releases/
 echo "${copilot_sha256}  /tmp/copilot.tar.gz" | sha256sum -c -
 tar -xzf /tmp/copilot.tar.gz -C /usr/local/bin copilot
 rm /tmp/copilot.tar.gz
+
+# MCP: dependencies of the settings broker, uvx for repository servers, and the
+# AWS documentation server that replaces its Docker image
+python3.11 -m venv /opt/repo-mcp
+/opt/repo-mcp/bin/pip install 'PyJWT[crypto]==2.15.1'
+python3.11 -m venv /opt/aws-docs-mcp
+/opt/aws-docs-mcp/bin/pip install awslabs.aws-documentation-mcp-server==1.2.8 uv==0.14.0
+ln -s /opt/aws-docs-mcp/bin/uv /opt/aws-docs-mcp/bin/uvx /usr/local/bin/
 
 # Bedrock short-term API key, minted by root from the instance profile
 python3 -m venv /opt/bedrock-token
@@ -25,7 +33,9 @@ print(provide_token(region="${region}"))
 SCRIPT
 chmod 0755 /usr/local/bin/bedrock-token
 
-echo 'runner ALL=(root) NOPASSWD: /usr/local/bin/bedrock-token ""' > /etc/sudoers.d/runner
+cat > /etc/sudoers.d/runner <<'SUDOERS'
+runner ALL=(root) NOPASSWD: /usr/local/bin/bedrock-token "", /usr/local/bin/mcp-config-broker ""
+SUDOERS
 chmod 0440 /etc/sudoers.d/runner
 
 # Environment inherited by every job step
@@ -60,6 +70,14 @@ cat > /usr/local/lib/github-runner/web-search-mcp.py <<'SCRIPT'
 ${web_search_mcp}
 SCRIPT
 chmod 0755 /usr/local/lib/github-runner/web-search-mcp.py
+
+cat > /usr/local/bin/mcp-config-broker <<'SCRIPT'
+${mcp_broker}
+SCRIPT
+cat > /usr/local/bin/repo-mcp-config <<'SCRIPT'
+${repo_mcp_config}
+SCRIPT
+chmod 0755 /usr/local/bin/mcp-config-broker /usr/local/bin/repo-mcp-config
 
 cat > /usr/local/sbin/github-runner-loop <<'SCRIPT'
 ${runner_loop}

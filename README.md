@@ -108,8 +108,25 @@ token limits in `files/user-data.sh.tftpl`.
 pull requests into the default branch on the runner and posts the result as a comment review. It
 never approves or blocks a merge. Fork pull requests are skipped.
 
-Copilot gets read-only file tools limited to the checkout, with no shell, GitHub token, repository
-MCP servers or repository custom instructions.
+Copilot gets read-only file tools limited to the checkout, with no shell, GitHub token or
+repository custom instructions.
+
+**Repository MCP servers.** Reviews use the servers configured under the repository's
+**Settings > Copilot > MCP servers** (`.mcp.json` is ignored). This needs:
+
+- The GitHub App's repository permission **Copilot agent settings: Read-only**, installed on the
+  repository.
+- `id-token: write` in the workflow. A root-owned helper takes the repository name from the verified
+  OIDC token, so a job can only read its own repository's settings.
+
+Differences from Copilot on GitHub:
+
+- There is no Docker. `mcp/aws-documentation` runs from a preinstalled package instead; other Docker
+  servers are skipped. `npx`, `uvx` and remote HTTP/SSE servers are passed through.
+- `"tools": ["*"]` is accepted only for the preinstalled server. Other servers must name their
+  tools; list read-only ones, because the `readOnlyHint` annotation is not checked.
+- Agents secrets are not readable from Actions. For a `$COPILOT_MCP_*` reference, create an Actions
+  secret and add it to the `env` of the "Load repository MCP servers" step.
 
 To check findings against current documentation it can fetch any public URL (`web_fetch`) and search
 with Bedrock web search, through an MCP server installed on the runner

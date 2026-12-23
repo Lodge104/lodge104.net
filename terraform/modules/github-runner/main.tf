@@ -25,6 +25,8 @@ locals {
     runner_loop     = file("${path.module}/files/runner-loop.sh")
     job_started     = file("${path.module}/files/job-started.sh")
     web_search_mcp  = file("${path.module}/files/web-search-mcp.py")
+    repo_mcp_config = file("${path.module}/files/repo-mcp-config.py")
+    mcp_broker      = file("${path.module}/files/mcp-config-broker.py")
   })
 }
 
