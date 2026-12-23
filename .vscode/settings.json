@@ -1,0 +1,19 @@
+{
+    "inlineChat.defaultModel": "Claude Haiku 5.5 (customendpoint)",
+    "chat.utilityModel": "bedrock/anthropic.claude-sonnet-5-6",
+    "chat.utilitySmallModel": "bedrock/amazon.ergo-1.0",
+    "chat.byokUtilityModelDefault": "mainAgent",
+    "dictation.experimental.llmCleanupModel": "copilot-utility-small",
+    "chat.planAgent.defaultModel": "Claude Opus 5.6 (bedrock)",
+    "github.copilot.chat.executionSubagent.model": "",
+    "github.copilot.chat.instantApply.shortContextModelName": "",
+    "github.copilot.nextEditSuggestions.preferredModel": "",
+    "chat.mcp.gallery.enabled": true,
+    "github.copilot.chat.anthropic.contextEditing.mode": "clear-both",
+    "github.copilot.chat.anthropic.promptCaching.extendedTtl": true,
+    "github.copilot.chat.anthropic.tools.websearch.enabled": true,
+    "github.copilot.chat.claudeSonnet5Prompt.enabled": true,
+    "github.copilot.chat.claudeOpus5Prompt.enabled": true,
+    "github.copilot.chat.responsesApi.promptCacheBreakpoint.enabled": true,
+    "chat.persistentProgressVerbosity": "conversation"
+}
