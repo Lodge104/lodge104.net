@@ -101,3 +101,19 @@ jobs:
 or the model replaces the instance. To change the model, set `bedrock_model_id` in
 `terraform/runner.tf` to another inference profile that supports Chat Completions, and adjust the
 token limits in `files/user-data.sh.tftpl`.
+
+### Copilot pull request review
+
+[`.github/workflows/copilot-review.yml`](.github/workflows/copilot-review.yml) reviews non-draft
+pull requests into the default branch on the runner and posts the result as a comment review. It
+never approves or blocks a merge. Fork pull requests are skipped.
+
+Copilot gets read-only file tools limited to the checkout, with no shell, GitHub token, repository
+MCP servers or repository custom instructions.
+
+To check findings against current documentation it can fetch any public URL (`web_fetch`) and search
+with Bedrock web search, through an MCP server installed on the runner
+(`files/web-search-mcp.py`). Because URLs are unrestricted, a prompt injection from a PR or a web
+page could send checkout contents to an outside server. Keep that in mind before enabling it on a
+private repository. To use it in another repository, copy the workflow there and add the
+repository to the `aws-bedrock` runner group.

@@ -24,6 +24,7 @@ locals {
     copilot_sha256  = var.copilot_sha256
     runner_loop     = file("${path.module}/files/runner-loop.sh")
     job_started     = file("${path.module}/files/job-started.sh")
+    web_search_mcp  = file("${path.module}/files/web-search-mcp.py")
   })
 }
 
@@ -128,6 +129,12 @@ data "aws_iam_policy_document" "runner" {
   statement {
     sid       = "UseShortTermApiKey"
     actions   = ["bedrock:CallWithBearerToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "WebSearch"
+    actions   = ["bedrock-websearch:InvokeSearch", "bedrock-websearch:InvokeFetch"]
     resources = ["*"]
   }
 

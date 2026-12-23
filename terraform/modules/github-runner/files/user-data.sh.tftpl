@@ -56,6 +56,11 @@ ${job_started}
 SCRIPT
 chmod 0755 /usr/local/lib/github-runner/job-started.sh
 
+cat > /usr/local/lib/github-runner/web-search-mcp.py <<'SCRIPT'
+${web_search_mcp}
+SCRIPT
+chmod 0755 /usr/local/lib/github-runner/web-search-mcp.py
+
 cat > /usr/local/sbin/github-runner-loop <<'SCRIPT'
 ${runner_loop}
 SCRIPT
