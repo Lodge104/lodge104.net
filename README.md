@@ -159,5 +159,38 @@ jobs:
 The repository must also be allowed to use the `aws-bedrock` runner group. There is one runner, so
 reviews across repositories queue.
 
-**Releasing changes:** callers follow the `v1` tag. After merging a change to `main`, move it with
+### Copilot pull request description
+
+[`.github/workflows/copilot-describe.yml`](.github/workflows/copilot-describe.yml) is a reusable workflow that writes the title and
+description of draft pull requests, into any base branch, from their changes. It runs again on new
+commits and stops once the PR is ready for review. Fork pull requests are skipped.
+
+- The title is replaced on every run.
+- The description is written between `<!-- copilot-description:start -->` and
+  `<!-- copilot-description:end -->`. Edits between those markers are overwritten; text outside them,
+  such as `Closes #12`, is kept.
+
+Copilot gets read-only file tools limited to the checkout, with no shell, web access, MCP servers,
+GitHub token or repository custom instructions. As with reviews, its messages stream into the job log.
+
+**Use it in another repository** by adding `.github/workflows/pr-describe.yml`:
+
+```yaml
+name: PR description
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, converted_to_draft, edited]
+
+jobs:
+  copilot:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Lodge104/lodge104.net/.github/workflows/copilot-describe.yml@v1
+```
+
+The repository needs access to the `aws-bedrock` runner group, as for reviews.
+
+**Releasing changes** (both workflows): callers follow the `v1` tag. After merging a change to `main`, move it with
 `git tag -f v1 origin/main && git push -f origin v1`. Make breaking changes under a new `v2` tag.
