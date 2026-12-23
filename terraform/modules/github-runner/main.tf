@@ -123,6 +123,8 @@ data "aws_iam_policy_document" "runner" {
       "arn:${local.partition}:bedrock:*::foundation-model/${local.foundation_model_id}",
       # Global cross-Region inference uses a Region-less model ARN.
       "arn:${local.partition}:bedrock:::foundation-model/${local.foundation_model_id}",
+      # The Responses API, used for web search, is also authorized on the project.
+      "arn:${local.partition}:bedrock:${local.region}:${local.account_id}:project/default",
     ]
   }
 
