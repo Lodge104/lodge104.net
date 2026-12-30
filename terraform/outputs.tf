@@ -15,3 +15,8 @@ output "github_runner" {
     role_arn    = module.github_runner.role_arn
   }
 }
+
+output "env_scheduler_document" {
+  description = "Automation document that applies `Schedule` tags."
+  value       = module.env_scheduler.document_name
+}
